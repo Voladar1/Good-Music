@@ -1,4 +1,4 @@
-const { users, tracks } = require("../data/seedData");
+const { users, tracks, likedTracks, recentTracks } = require("../data/seedData");
 const { getPostgresPool } = require("../db/postgresClient");
 const { InMemoryUserRepository } = require("./inMemoryUserRepository");
 const { InMemoryTrackRepository } = require("./inMemoryTrackRepository");
@@ -11,7 +11,7 @@ function createRepositories() {
   if (!usePostgres) {
     return {
       userRepository: new InMemoryUserRepository(users),
-      trackRepository: new InMemoryTrackRepository(tracks),
+      trackRepository: new InMemoryTrackRepository(tracks, likedTracks, recentTracks),
       mode: "in-memory"
     };
   }

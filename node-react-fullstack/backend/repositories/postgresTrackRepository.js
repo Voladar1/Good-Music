@@ -7,14 +7,38 @@ class PostgresTrackRepository extends TrackRepository {
     this.pool = pool;
   }
 
-  async getAll() {
+  async getAllForUser(userId) {
+    const parsedUserId = Number(userId);
+
+    if (!Number.isInteger(parsedUserId) || parsedUserId <= 0) {
+      throw new Error("Valid user id is required to fetch tracks.");
+    }
+
     const query = `
-      SELECT id, title, artist_id, album_id, duration, file_url, cover_url, created_at
-      FROM tracks
-      ORDER BY id ASC
+      SELECT
+        t.id,
+        t.title,
+        t.artist_id,
+        t.artist_name,
+        t.album_id,
+        t.album_name,
+        t.duration,
+        t.file_url,
+        t.cover_url,
+        (ult.user_id IS NOT NULL) AS is_liked,
+        (urt.user_id IS NOT NULL) AS is_recent,
+        t.created_at
+      FROM tracks t
+      LEFT JOIN user_liked_tracks ult
+        ON ult.track_id = t.id
+       AND ult.user_id = $1
+      LEFT JOIN user_recent_tracks urt
+        ON urt.track_id = t.id
+       AND urt.user_id = $1
+      ORDER BY t.id ASC
     `;
 
-    const result = await this.pool.query(query);
+    const result = await this.pool.query(query, [parsedUserId]);
 
     return result.rows.map(
       (row) =>
@@ -22,13 +46,91 @@ class PostgresTrackRepository extends TrackRepository {
           id: row.id,
           title: row.title,
           artistId: row.artist_id,
+          artistName: row.artist_name,
           albumId: row.album_id,
+          albumName: row.album_name,
           duration: row.duration,
           fileUrl: row.file_url,
           coverUrl: row.cover_url,
+          isLiked: row.is_liked,
+          isRecent: row.is_recent,
           createdAt: row.created_at
         })
     );
+  }
+
+  async create(trackData) {
+    const query = `
+      INSERT INTO tracks (title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+      RETURNING id, title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url, created_at
+    `;
+
+    const result = await this.pool.query(query, [
+      trackData.title,
+      trackData.artistId || null,
+      trackData.artistName || null,
+      trackData.albumId || null,
+      trackData.albumName || null,
+      trackData.duration,
+      trackData.fileUrl,
+      trackData.coverUrl || null
+    ]);
+
+    const row = result.rows[0];
+
+    return new TrackModel({
+      id: row.id,
+      title: row.title,
+      artistId: row.artist_id,
+      artistName: row.artist_name,
+      albumId: row.album_id,
+      albumName: row.album_name,
+      duration: row.duration,
+      fileUrl: row.file_url,
+      coverUrl: row.cover_url,
+      isLiked: false,
+      isRecent: false,
+      createdAt: row.created_at
+    });
+  }
+
+  async deleteManyByIds(trackIds) {
+    const parsedIds = trackIds.map((id) => Number(id)).filter((id) => Number.isInteger(id) && id > 0);
+
+    if (parsedIds.length === 0) {
+      return 0;
+    }
+
+    const result = await this.pool.query("DELETE FROM tracks WHERE id = ANY($1::bigint[])", [parsedIds]);
+    return result.rowCount;
+  }
+
+  async setLikedForUser(userId, trackId, liked) {
+    const parsedUserId = Number(userId);
+    const parsedTrackId = Number(trackId);
+
+    if (!Number.isInteger(parsedUserId) || parsedUserId <= 0 || !Number.isInteger(parsedTrackId) || parsedTrackId <= 0) {
+      throw new Error("Valid userId and trackId are required.");
+    }
+
+    const trackExistsResult = await this.pool.query("SELECT 1 FROM tracks WHERE id = $1", [parsedTrackId]);
+
+    if (trackExistsResult.rows.length === 0) {
+      throw new Error("Track not found.");
+    }
+
+    if (liked) {
+      await this.pool.query(
+        "INSERT INTO user_liked_tracks (user_id, track_id) VALUES ($1, $2) ON CONFLICT (user_id, track_id) DO NOTHING",
+        [parsedUserId, parsedTrackId]
+      );
+
+      return true;
+    }
+
+    await this.pool.query("DELETE FROM user_liked_tracks WHERE user_id = $1 AND track_id = $2", [parsedUserId, parsedTrackId]);
+    return false;
   }
 }
 

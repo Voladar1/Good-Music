@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: goodmusic-postgres
+    environment:
+      POSTGRES_DB: good_music
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d good_music"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: goodmusic-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 5000
+      USE_POSTGRES: "true"
+      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/good_music
+      MUSIC_STORAGE_PATH: /app/storage/music
+      JWT_SECRET: dev-jwt-test
+      JWT_EXPIRES_IN: 30s
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./music-data:/app/storage/music
+    restart: unless-stopped
+
+volumes:
+  pg_data:

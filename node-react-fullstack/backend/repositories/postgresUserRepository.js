@@ -19,7 +19,7 @@ class PostgresUserRepository extends UserRepository {
     }
 
     const query = `
-      SELECT id, email, password_hash, username, created_at
+      SELECT id, email, password_hash, username, role, created_at
       FROM users
       WHERE LOWER(username) = $1 OR LOWER(email) = $1
       LIMIT 1
@@ -38,6 +38,100 @@ class PostgresUserRepository extends UserRepository {
       email: row.email,
       passwordHash: row.password_hash,
       username: row.username,
+      role: row.role,
+      createdAt: row.created_at
+    });
+  }
+
+  async findByUsername(username) {
+    if (typeof username !== "string") {
+      return null;
+    }
+
+    const normalizedUsername = username.trim().toLowerCase();
+
+    if (!normalizedUsername) {
+      return null;
+    }
+
+    const query = `
+      SELECT id, email, password_hash, username, role, created_at
+      FROM users
+      WHERE LOWER(username) = $1
+      LIMIT 1
+    `;
+
+    const result = await this.pool.query(query, [normalizedUsername]);
+
+    if (result.rows.length === 0) {
+      return null;
+    }
+
+    const row = result.rows[0];
+
+    return new UserModel({
+      id: row.id,
+      email: row.email,
+      passwordHash: row.password_hash,
+      username: row.username,
+      role: row.role,
+      createdAt: row.created_at
+    });
+  }
+
+  async findByEmail(email) {
+    if (typeof email !== "string") {
+      return null;
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!normalizedEmail) {
+      return null;
+    }
+
+    const query = `
+      SELECT id, email, password_hash, username, role, created_at
+      FROM users
+      WHERE LOWER(email) = $1
+      LIMIT 1
+    `;
+
+    const result = await this.pool.query(query, [normalizedEmail]);
+
+    if (result.rows.length === 0) {
+      return null;
+    }
+
+    const row = result.rows[0];
+
+    return new UserModel({
+      id: row.id,
+      email: row.email,
+      passwordHash: row.password_hash,
+      username: row.username,
+      role: row.role,
+      createdAt: row.created_at
+    });
+  }
+
+  async create(userData) {
+    const query = `
+      INSERT INTO users (email, password_hash, username, role)
+      VALUES ($1, $2, $3, $4)
+      RETURNING id, email, password_hash, username, role, created_at
+    `;
+
+    const role = Number.isInteger(Number(userData.role)) ? Number(userData.role) : 1;
+    const result = await this.pool.query(query, [userData.email, userData.passwordHash, userData.username, role]);
+    const row = result.rows[0];
+
+    return new UserModel({
+      id: row.id,
+      email: row.email,
+      passwordHash: row.password_hash,
+      username: row.username,
+      role: row.role,
       createdAt: row.created_at
     });
   }

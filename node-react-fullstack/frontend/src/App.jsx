@@ -1,33 +1,50 @@
-import { useEffect, useState } from "react";
+import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { useMemo } from "react";
+import { AuthPage } from "./pages/AuthPage.jsx";
+import { UserMusicPage } from "./pages/UserMusicPage.jsx";
+import { clearAccessToken, getAccessToken } from "./services/authStorage.js";
+
+function ProtectedRoute({ children }) {
+  const token = getAccessToken();
+
+  if (!token) {
+    return <Navigate to="/" replace state={{ sessionExpired: false }} />;
+  }
+
+  return children;
+}
 
 function App() {
-  const [message, setMessage] = useState("Loading...");
-  const [stackHint, setStackHint] = useState("");
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    fetch("http://localhost:5000/api/message")
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Request failed with status ${response.status}`);
-        }
+  const sessionExpired = useMemo(() => {
+    if (location.state && location.state.sessionExpired) {
+      return true;
+    }
 
-        return response.json();
-      })
-      .then((data) => {
-        setMessage(data.message);
-        setStackHint(data.stackHint);
-      })
-      .catch((error) => {
-        setMessage(`Failed to load backend message: ${error.message}`);
-      });
-  }, []);
+    const query = new URLSearchParams(location.search);
+    return query.get("session") === "expired";
+  }, [location.search, location.state]);
+
+  function handleSessionExpired() {
+    clearAccessToken();
+    navigate("/", { replace: true, state: { sessionExpired: true } });
+  }
 
   return (
-    <main style={{ fontFamily: "Segoe UI, sans-serif", padding: "2rem", maxWidth: "900px", margin: "0 auto" }}>
-      <h1>Simple Node.js + React App</h1>
-      <p>{message}</p>
-      {stackHint && <p>{stackHint}</p>}
-    </main>
+    <Routes>
+      <Route path="/" element={<AuthPage initialSessionExpired={sessionExpired} />} />
+      <Route
+        path="/music"
+        element={
+          <ProtectedRoute>
+            <UserMusicPage onSessionExpired={handleSessionExpired} />
+          </ProtectedRoute>
+        }
+      />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 

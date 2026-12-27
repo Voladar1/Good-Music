@@ -4,6 +4,7 @@ const users = [
     email: "demo@goodmusic.local",
     passwordHash: "demo123",
     username: "demo",
+    role: 1,
     createdAt: new Date("2026-01-01T10:00:00.000Z")
   },
   {
@@ -11,6 +12,7 @@ const users = [
     email: "admin@goodmusic.local",
     passwordHash: "admin123",
     username: "admin",
+    role: 0,
     createdAt: new Date("2026-01-02T10:00:00.000Z")
   }
 ];
@@ -18,27 +20,83 @@ const users = [
 const tracks = [
   {
     id: 1,
-    title: "Midnight Echo",
+    title: "Midnight Dreams",
     artistId: 1,
+    artistName: "Neon Pulse",
     albumId: 1,
-    duration: 216,
-    fileUrl: "https://cdn.goodmusic.local/tracks/midnight-echo.mp3",
-    coverUrl: "https://cdn.goodmusic.local/covers/midnight-echo.jpg",
+    albumName: "Night Pulse",
+    duration: 222,
+    fileUrl: "/app/storage/music/midnight-dreams.mp3",
+    coverUrl: "https://cdn.goodmusic.local/covers/midnight-dreams.jpg",
     createdAt: new Date("2026-01-03T10:00:00.000Z")
   },
   {
     id: 2,
-    title: "Neon Skies",
+    title: "Electric Soul",
     artistId: 2,
+    artistName: "Cyber Wave",
     albumId: null,
-    duration: 194,
-    fileUrl: "https://cdn.goodmusic.local/tracks/neon-skies.mp3",
+    albumName: "Electric Soul",
+    duration: 258,
+    fileUrl: "/app/storage/music/electric-soul.mp3",
     coverUrl: null,
     createdAt: new Date("2026-01-04T10:00:00.000Z")
+  },
+  {
+    id: 3,
+    title: "Purple Horizon",
+    artistId: 3,
+    artistName: "Synth Masters",
+    albumId: null,
+    albumName: "Purple Horizon",
+    duration: 236,
+    fileUrl: "/app/storage/music/purple-horizon.mp3",
+    coverUrl: null,
+    createdAt: new Date("2026-01-05T10:00:00.000Z")
+  },
+  {
+    id: 4,
+    title: "Cosmic Journey",
+    artistId: 4,
+    artistName: "Star Echo",
+    albumId: null,
+    albumName: "Cosmic Journey",
+    duration: 312,
+    fileUrl: "/app/storage/music/cosmic-journey.mp3",
+    coverUrl: null,
+    createdAt: new Date("2026-01-06T10:00:00.000Z")
+  },
+  {
+    id: 5,
+    title: "Aurora Night",
+    artistId: 5,
+    artistName: "Dreamline",
+    albumId: null,
+    albumName: "Aurora Night",
+    duration: 243,
+    fileUrl: "/app/storage/music/aurora-night.mp3",
+    coverUrl: null,
+    createdAt: new Date("2026-01-07T10:00:00.000Z")
   }
+];
+
+const likedTracks = [
+  { userId: 1, trackId: 1 },
+  { userId: 1, trackId: 3 },
+  { userId: 1, trackId: 5 },
+  { userId: 2, trackId: 2 }
+];
+
+const recentTracks = [
+  { userId: 1, trackId: 1 },
+  { userId: 1, trackId: 2 },
+  { userId: 1, trackId: 5 },
+  { userId: 2, trackId: 4 }
 ];
 
 module.exports = {
   users,
-  tracks
+  tracks,
+  likedTracks,
+  recentTracks
 };
