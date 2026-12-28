@@ -6,7 +6,7 @@ class InMemoryTrackRepository extends TrackRepository {
     super();
     this.tracks = seedTracks.map((track) => new TrackModel(track));
     this.likedUsersByTrack = this.createUserLookupByTrack(likedTracks);
-    this.recentUsersByTrack = this.createUserLookupByTrack(recentTracks);
+    this.recentPlayedAtByUserTrack = this.createRecentLookup(recentTracks);
   }
 
   createUserLookupByTrack(relations) {
@@ -31,13 +31,57 @@ class InMemoryTrackRepository extends TrackRepository {
     return Boolean(userIds && userIds.has(Number(userId)));
   }
 
+  createRecentLookup(relations) {
+    const lookup = new Map();
+
+    for (const relation of relations) {
+      const userId = Number(relation.userId);
+      const trackId = Number(relation.trackId);
+      const playedAt = relation.playedAt ? new Date(relation.playedAt) : new Date();
+
+      if (!Number.isInteger(userId) || !Number.isInteger(trackId)) {
+        continue;
+      }
+
+      lookup.set(`${userId}:${trackId}`, playedAt);
+    }
+
+    return lookup;
+  }
+
+  getRecentTtlMinutes() {
+    const rawValue = Number(process.env.RECENT_TRACK_TTL_MINUTES);
+
+    if (!Number.isFinite(rawValue) || rawValue <= 0) {
+      return 7 * 24 * 60;
+    }
+
+    return Math.floor(rawValue);
+  }
+
+  isRecentForUser(userId, trackId) {
+    const playedAt = this.recentPlayedAtByUserTrack.get(`${Number(userId)}:${Number(trackId)}`);
+
+    if (!playedAt) {
+      return false;
+    }
+
+    const ttlMs = this.getRecentTtlMinutes() * 60 * 1000;
+    return Date.now() - playedAt.getTime() <= ttlMs;
+  }
+
+  async getById(trackId) {
+    const parsedTrackId = Number(trackId);
+    return this.tracks.find((track) => Number(track.id) === parsedTrackId) || null;
+  }
+
   async getAllForUser(userId) {
     return this.tracks.map(
       (track) =>
         new TrackModel({
           ...track,
           isLiked: this.hasUserRelation(this.likedUsersByTrack, track.id, userId),
-          isRecent: this.hasUserRelation(this.recentUsersByTrack, track.id, userId)
+          isRecent: this.isRecentForUser(userId, track.id)
         })
     );
   }
@@ -76,7 +120,11 @@ class InMemoryTrackRepository extends TrackRepository {
 
     for (const trackId of deleteSet) {
       this.likedUsersByTrack.delete(trackId);
-      this.recentUsersByTrack.delete(trackId);
+      for (const key of this.recentPlayedAtByUserTrack.keys()) {
+        if (key.endsWith(`:${trackId}`)) {
+          this.recentPlayedAtByUserTrack.delete(key);
+        }
+      }
     }
 
     return originalCount - this.tracks.length;
@@ -104,6 +152,19 @@ class InMemoryTrackRepository extends TrackRepository {
     }
 
     return this.hasUserRelation(this.likedUsersByTrack, parsedTrackId, parsedUserId);
+  }
+
+  async touchRecentForUser(userId, trackId) {
+    const parsedUserId = Number(userId);
+    const parsedTrackId = Number(trackId);
+    const trackExists = this.tracks.some((track) => Number(track.id) === parsedTrackId);
+
+    if (!trackExists) {
+      throw new Error("Track not found.");
+    }
+
+    this.recentPlayedAtByUserTrack.set(`${parsedUserId}:${parsedTrackId}`, new Date());
+    return true;
   }
 }
 

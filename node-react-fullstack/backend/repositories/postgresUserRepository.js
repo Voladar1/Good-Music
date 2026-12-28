@@ -135,6 +135,32 @@ class PostgresUserRepository extends UserRepository {
       createdAt: row.created_at
     });
   }
+
+  async updatePasswordHash(userId, passwordHash) {
+    const query = `
+      UPDATE users
+      SET password_hash = $2
+      WHERE id = $1
+      RETURNING id, email, password_hash, username, role, created_at
+    `;
+
+    const result = await this.pool.query(query, [userId, passwordHash]);
+
+    if (result.rows.length === 0) {
+      return null;
+    }
+
+    const row = result.rows[0];
+
+    return new UserModel({
+      id: row.id,
+      email: row.email,
+      passwordHash: row.password_hash,
+      username: row.username,
+      role: row.role,
+      createdAt: row.created_at
+    });
+  }
 }
 
 module.exports = {

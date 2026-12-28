@@ -14,6 +14,10 @@ class UserRepository {
   async create(userData) {
     throw new Error("Not implemented: create(userData)");
   }
+
+  async updatePasswordHash(userId, passwordHash) {
+    throw new Error("Not implemented: updatePasswordHash(userId, passwordHash)");
+  }
 }
 
 module.exports = {

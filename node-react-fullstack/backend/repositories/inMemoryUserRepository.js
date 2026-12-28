@@ -67,6 +67,18 @@ class InMemoryUserRepository extends UserRepository {
 
     return createdUser;
   }
+
+  async updatePasswordHash(userId, passwordHash) {
+    const parsedUserId = Number(userId);
+    const user = this.users.find((item) => item.id === parsedUserId);
+
+    if (!user) {
+      return null;
+    }
+
+    user.passwordHash = passwordHash;
+    return user;
+  }
 }
 
 module.exports = {

@@ -30,13 +30,17 @@ services:
       USE_POSTGRES: "true"
       DATABASE_URL: postgresql://postgres:postgres@postgres:5432/good_music
       MUSIC_STORAGE_PATH: /app/storage/music
+      MUSIC_SEED_PATH: /app/seed/music
       JWT_SECRET: dev-jwt-test
-      JWT_EXPIRES_IN: 30s
+      JWT_EXPIRES_IN: 1h
+      RECENT_TRACK_TTL_MINUTES: 1
     ports:
       - "5000:5000"
     volumes:
-      - ./music-data:/app/storage/music
+      - music_storage:/app/storage/music
+      - ./music-data:/app/seed/music:ro
     restart: unless-stopped
 
 volumes:
   pg_data:
+  music_storage:

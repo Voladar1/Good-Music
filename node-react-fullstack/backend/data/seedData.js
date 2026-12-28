@@ -2,7 +2,7 @@ const users = [
   {
     id: 1,
     email: "demo@goodmusic.local",
-    passwordHash: "demo123",
+    passwordHash: "$2b$12$CqGQUGPueA54Dq4km5j28OxMi4K/8AesJ1GVudHBbagOIB.BEy2Ma",
     username: "demo",
     role: 1,
     createdAt: new Date("2026-01-01T10:00:00.000Z")
@@ -10,7 +10,7 @@ const users = [
   {
     id: 2,
     email: "admin@goodmusic.local",
-    passwordHash: "admin123",
+    passwordHash: "$2b$12$AxAULJhOcrmu6y8srDgOPOfj3Oc8YiCtg790D4HaUBWssWVrOL5PW",
     username: "admin",
     role: 0,
     createdAt: new Date("2026-01-02T10:00:00.000Z")
@@ -87,11 +87,14 @@ const likedTracks = [
   { userId: 2, trackId: 2 }
 ];
 
+const now = Date.now();
+const minutesAgo = (value) => new Date(now - value * 60 * 1000);
+
 const recentTracks = [
-  { userId: 1, trackId: 1 },
-  { userId: 1, trackId: 2 },
-  { userId: 1, trackId: 5 },
-  { userId: 2, trackId: 4 }
+  { userId: 1, trackId: 1, playedAt: minutesAgo(5) },
+  { userId: 1, trackId: 2, playedAt: minutesAgo(20) },
+  { userId: 1, trackId: 5, playedAt: minutesAgo(45) },
+  { userId: 2, trackId: 4, playedAt: minutesAgo(10) }
 ];
 
 module.exports = {

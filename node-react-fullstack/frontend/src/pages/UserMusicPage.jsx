@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  createTrackCoverUrl,
+  createTrackStreamUrl,
   createAdminTrackRequest,
   deleteAdminTracksRequest,
   meRequest,
   setTrackLikeRequest,
+  touchTrackRecentRequest,
   tracksRequest
 } from "../services/apiClient.js";
 import { clearAccessToken, getAccessToken } from "../services/authStorage.js";
@@ -12,12 +15,41 @@ import { clearAccessToken, getAccessToken } from "../services/authStorage.js";
 const USER_NAV_ITEMS = [
   { key: "home", icon: "🏠", label: "Home" },
   { key: "search", icon: "🔎", label: "Search" },
-  { key: "library", icon: "🎵", label: "Your Library" },
   { key: "liked", icon: "💜", label: "Liked Tracks" },
   { key: "recent", icon: "🕒", label: "Recently Played" }
 ];
 
 const ADMIN_CHANGE_TAB = { key: "change", icon: "🛠️", label: "Change" };
+const PLAYER_VOLUME_KEY = "goodmusic_player_volume";
+const DEFAULT_THUMBNAIL =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%232d1d52'/%3E%3Ccircle cx='32' cy='30' r='12' fill='%238b5cf6'/%3E%3Ccircle cx='32' cy='30' r='4' fill='%23f8fafc'/%3E%3Crect x='28' y='42' width='8' height='12' rx='2' fill='%23a78bfa'/%3E%3C/svg%3E";
+
+function readAudioDuration(file) {
+  return new Promise((resolve, reject) => {
+    const audio = document.createElement("audio");
+    const objectUrl = URL.createObjectURL(file);
+
+    audio.preload = "metadata";
+    audio.onloadedmetadata = () => {
+      const duration = Math.ceil(audio.duration);
+      URL.revokeObjectURL(objectUrl);
+
+      if (!Number.isFinite(duration) || duration <= 0) {
+        reject(new Error("Unable to detect audio duration."));
+        return;
+      }
+
+      resolve(duration);
+    };
+
+    audio.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Failed to read audio metadata."));
+    };
+
+    audio.src = objectUrl;
+  });
+}
 
 function formatDuration(seconds) {
   if (!Number.isFinite(seconds)) {
@@ -30,28 +62,6 @@ function formatDuration(seconds) {
   return `${minutes}:${String(remaining).padStart(2, "0")}`;
 }
 
-function parseDurationInput(rawDuration) {
-  if (typeof rawDuration !== "string") {
-    return null;
-  }
-
-  const value = rawDuration.trim();
-  const match = /^(\d{1,2}):(\d{2})$/.exec(value);
-
-  if (!match) {
-    return null;
-  }
-
-  const minutes = Number(match[1]);
-  const seconds = Number(match[2]);
-
-  if (!Number.isInteger(minutes) || !Number.isInteger(seconds) || seconds > 59) {
-    return null;
-  }
-
-  return minutes * 60 + seconds;
-}
-
 export function UserMusicPage({ onSessionExpired }) {
   const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState("home");
@@ -60,6 +70,31 @@ export function UserMusicPage({ onSessionExpired }) {
   const [errorMessage, setErrorMessage] = useState("");
   const [profile, setProfile] = useState(null);
   const [tracks, setTracks] = useState([]);
+  const [currentTrack, setCurrentTrack] = useState(null);
+  const [isPlayerHidden, setIsPlayerHidden] = useState(false);
+  const [playerVolume, setPlayerVolume] = useState(() => {
+    const rawVolume = localStorage.getItem(PLAYER_VOLUME_KEY);
+
+    if (rawVolume === null) {
+      return 0.8;
+    }
+
+    const parsedVolume = Number(rawVolume);
+
+    if (!Number.isFinite(parsedVolume)) {
+      return 0.8;
+    }
+
+    if (parsedVolume < 0) {
+      return 0;
+    }
+
+    if (parsedVolume > 1) {
+      return 1;
+    }
+
+    return parsedVolume;
+  });
   const [likedSectionSnapshotIds, setLikedSectionSnapshotIds] = useState([]);
   const [selectedTrackIds, setSelectedTrackIds] = useState([]);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -68,9 +103,13 @@ export function UserMusicPage({ onSessionExpired }) {
     title: "",
     artist: "",
     album: "",
-    duration: "",
-    fileName: ""
+    audioFile: null,
+    audioFileName: "",
+    coverImageFile: null,
+    coverImageName: "",
+    durationSeconds: null
   });
+  const audioRef = useRef(null);
 
   const isAdmin = Boolean(profile && profile.role === 0);
   const navItems = isAdmin ? [...USER_NAV_ITEMS, ADMIN_CHANGE_TAB] : USER_NAV_ITEMS;
@@ -163,10 +202,63 @@ export function UserMusicPage({ onSessionExpired }) {
   }, []);
 
   useEffect(() => {
+    if (activeSection === "library") {
+      setActiveSection("home");
+      return;
+    }
+
     if (!isAdmin && activeSection === "change") {
       setActiveSection("home");
     }
   }, [activeSection, isAdmin]);
+
+  useEffect(() => {
+    if (activeSection !== "recent") {
+      return;
+    }
+
+    let active = true;
+
+    async function refreshRecentTracks() {
+      const token = getAccessToken();
+
+      if (!token) {
+        onSessionExpired();
+        return;
+      }
+
+      try {
+        const tracksPayload = await tracksRequest(token);
+
+        if (active) {
+          const currentPlayingTrackId = currentTrack ? currentTrack.id : null;
+          const refreshedTracks = currentPlayingTrackId
+            ? tracksPayload.tracks.map((item) =>
+                item.id === currentPlayingTrackId ? { ...item, isRecent: true } : item
+              )
+            : tracksPayload.tracks;
+
+          setTracks(refreshedTracks);
+          setErrorMessage("");
+        }
+      } catch (error) {
+        if (error.status === 401) {
+          onSessionExpired();
+          return;
+        }
+
+        if (active) {
+          setErrorMessage(error.message || "Failed to refresh tracks.");
+        }
+      }
+    }
+
+    refreshRecentTracks();
+
+    return () => {
+      active = false;
+    };
+  }, [activeSection, currentTrack, onSessionExpired]);
 
   useEffect(() => {
     if (activeSection === "liked") {
@@ -186,9 +278,95 @@ export function UserMusicPage({ onSessionExpired }) {
     return () => clearTimeout(timerId);
   }, [toastMessage]);
 
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = playerVolume;
+    }
+  }, [playerVolume, currentTrack]);
+
+  useEffect(() => {
+    if (localStorage.getItem(PLAYER_VOLUME_KEY) === null) {
+      localStorage.setItem(PLAYER_VOLUME_KEY, "0.8");
+    }
+  }, []);
+
   function handleLogout() {
     clearAccessToken();
     navigate("/", { replace: true });
+  }
+
+  function handleAudioVolumeChange() {
+    if (!audioRef.current) {
+      return;
+    }
+
+    const nextVolume = audioRef.current.volume;
+    setPlayerVolume(nextVolume);
+    localStorage.setItem(PLAYER_VOLUME_KEY, String(nextVolume));
+  }
+
+  async function markTrackAsRecentlyPlayed(trackId) {
+    const token = getAccessToken();
+
+    if (!token) {
+      onSessionExpired();
+      return;
+    }
+
+    try {
+      await touchTrackRecentRequest(token, trackId);
+      setTracks((current) => current.map((item) => (item.id === trackId ? { ...item, isRecent: true } : item)));
+    } catch (error) {
+      if (error.status === 401) {
+        onSessionExpired();
+      }
+    }
+  }
+
+  async function handleSelectTrack(track) {
+    const previousTrackId = currentTrack && currentTrack.id !== track.id ? currentTrack.id : null;
+
+    setCurrentTrack(track);
+    setIsPlayerHidden(false);
+    setTracks((current) =>
+      current.map((item) => (item.id === track.id ? { ...item, isRecent: true } : item))
+    );
+
+    const token = getAccessToken();
+
+    if (!token) {
+      onSessionExpired();
+      return;
+    }
+
+    if (previousTrackId) {
+      await markTrackAsRecentlyPlayed(previousTrackId);
+    }
+  }
+
+  function handleHidePlayer() {
+    setIsPlayerHidden(true);
+  }
+
+  function handleShowPlayer() {
+    if (currentTrack) {
+      setIsPlayerHidden(false);
+    }
+  }
+
+  function handleClosePlayer() {
+    if (currentTrack) {
+      markTrackAsRecentlyPlayed(currentTrack.id);
+    }
+
+    if (audioRef.current) {
+      audioRef.current.pause();
+      audioRef.current.removeAttribute("src");
+      audioRef.current.load();
+    }
+
+    setCurrentTrack(null);
+    setIsPlayerHidden(false);
   }
 
   function showToast(message) {
@@ -216,8 +394,11 @@ export function UserMusicPage({ onSessionExpired }) {
       title: "",
       artist: "",
       album: "",
-      duration: "",
-      fileName: ""
+      audioFile: null,
+      audioFileName: "",
+      coverImageFile: null,
+      coverImageName: "",
+      durationSeconds: null
     });
   }
 
@@ -263,10 +444,10 @@ export function UserMusicPage({ onSessionExpired }) {
     const title = addForm.title.trim();
     const artist = addForm.artist.trim();
     const album = addForm.album.trim();
-    const parsedDuration = parseDurationInput(addForm.duration);
+    const parsedDuration = Number(addForm.durationSeconds);
 
-    if (!title || !artist || !parsedDuration) {
-      showToast("Please fill title/artist and duration as mm:ss");
+    if (!title || !artist || !Number.isInteger(parsedDuration) || parsedDuration <= 0 || !addForm.audioFile) {
+      showToast("Please select an audio file so duration can be detected");
       return;
     }
 
@@ -278,13 +459,18 @@ export function UserMusicPage({ onSessionExpired }) {
     }
 
     try {
-      await createAdminTrackRequest(token, {
-        title,
-        artistName: artist,
-        albumName: album,
-        duration: parsedDuration,
-        fileUrl: addForm.fileName ? `/app/storage/music/${addForm.fileName}` : `/app/storage/music/${title}.mp3`
-      });
+      const formData = new FormData();
+      formData.set("title", title);
+      formData.set("artistName", artist);
+      formData.set("albumName", album);
+      formData.set("duration", String(parsedDuration));
+      formData.set("audioFile", addForm.audioFile);
+
+      if (addForm.coverImageFile) {
+        formData.set("coverImage", addForm.coverImageFile);
+      }
+
+      await createAdminTrackRequest(token, formData);
 
       const [profilePayload, tracksPayload] = await fetchSessionData(token);
       setProfile(profilePayload.user);
@@ -349,16 +535,26 @@ export function UserMusicPage({ onSessionExpired }) {
     return (
       <div className="track-list">
         {list.map((track) => (
-          <div className="track-row" key={track.id}>
+          <div className="track-row" key={track.id} onClick={() => handleSelectTrack(track)}>
             <div className="track-main">
-              <strong>{track.title}</strong>
-              <span>{track.artistName || `Artist #${track.artistId}`}</span>
+              <img
+                className="track-thumb"
+                src={track.coverUrl ? createTrackCoverUrl(track.id, getAccessToken()) : DEFAULT_THUMBNAIL}
+                alt="cover"
+              />
+              <div className="track-text">
+                <strong>{track.title}</strong>
+                <span>{track.artistName || `Artist #${track.artistId}`}</span>
+              </div>
             </div>
             <div className="track-row-right">
               <button
                 type="button"
                 className={`track-like-btn ${track.isLiked ? "liked" : ""}`}
-                onClick={() => handleToggleLike(track)}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  handleToggleLike(track);
+                }}
                 title={track.isLiked ? "Unlike" : "Like"}
                 aria-label={track.isLiked ? "Unlike" : "Like"}
               >
@@ -460,15 +656,6 @@ export function UserMusicPage({ onSessionExpired }) {
             placeholder="Type title or artist"
           />
           {renderTrackList(filtered)}
-        </section>
-      );
-    }
-
-    if (activeSection === "library") {
-      return (
-        <section className="content-card">
-          <h2>Your Library</h2>
-          {renderTrackList(tracks)}
         </section>
       );
     }
@@ -575,7 +762,7 @@ export function UserMusicPage({ onSessionExpired }) {
           </div>
         </aside>
 
-        <main className="music-content">
+        <main className={`music-content ${currentTrack && !isPlayerHidden ? "player-open" : ""}`}>
           <header className="music-header">
             <h1>{getSectionTitle()}</h1>
           </header>
@@ -589,6 +776,38 @@ export function UserMusicPage({ onSessionExpired }) {
           )}
         </main>
       </div>
+
+      {currentTrack && isPlayerHidden ? (
+        <button type="button" className="show-player-btn" onClick={handleShowPlayer} title="Show player">
+          ♪
+        </button>
+      ) : null}
+
+      {currentTrack ? (
+        <div className={`player-footer ${isPlayerHidden ? "is-hidden" : ""}`}>
+          <button type="button" className="player-action-btn" onClick={handleClosePlayer} title="Close player">
+            ✕
+          </button>
+          <button type="button" className="player-action-btn" onClick={handleHidePlayer} title="Hide player">
+            _
+          </button>
+
+          <div className="player-track-meta">
+            <strong>{currentTrack.title}</strong>
+            <span>{currentTrack.artistName || `Artist #${currentTrack.artistId}`}</span>
+          </div>
+
+          <audio
+            ref={audioRef}
+            src={createTrackStreamUrl(currentTrack.id, getAccessToken())}
+            controls
+            autoPlay
+            muted={false}
+            className="player-audio"
+            onVolumeChange={handleAudioVolumeChange}
+          />
+        </div>
+      ) : null}
 
       {showAddModal ? (
         <div className="modal-overlay" onClick={(event) => event.target === event.currentTarget && closeAddModal()}>
@@ -628,23 +847,59 @@ export function UserMusicPage({ onSessionExpired }) {
                 />
               </label>
               <label>
-                Duration
-                <input
-                  type="text"
-                  value={addForm.duration}
-                  onChange={(event) => setAddForm((current) => ({ ...current, duration: event.target.value }))}
-                  placeholder="03:45"
-                  required
-                />
-              </label>
-              <label>
                 Audio file
                 <input
                   type="file"
                   accept="audio/*"
+                  onChange={async (event) => {
+                    const selected = event.target.files && event.target.files[0];
+
+                    if (!selected) {
+                      setAddForm((current) => ({
+                        ...current,
+                        audioFile: null,
+                        audioFileName: "",
+                        durationSeconds: null
+                      }));
+                      return;
+                    }
+
+                    try {
+                      const durationSeconds = await readAudioDuration(selected);
+                      setAddForm((current) => ({
+                        ...current,
+                        audioFile: selected,
+                        audioFileName: selected.name,
+                        durationSeconds
+                      }));
+                    } catch (durationError) {
+                      setAddForm((current) => ({
+                        ...current,
+                        audioFile: null,
+                        audioFileName: "",
+                        durationSeconds: null
+                      }));
+                      showToast(durationError.message);
+                    }
+                  }}
+                  required
+                />
+              </label>
+              <p className="duration-preview">
+                Duration: {addForm.durationSeconds ? formatDuration(addForm.durationSeconds) : "not detected"}
+              </p>
+              <label>
+                Cover image
+                <input
+                  type="file"
+                  accept="image/*"
                   onChange={(event) => {
                     const selected = event.target.files && event.target.files[0];
-                    setAddForm((current) => ({ ...current, fileName: selected ? selected.name : "" }));
+                    setAddForm((current) => ({
+                      ...current,
+                      coverImageFile: selected || null,
+                      coverImageName: selected ? selected.name : ""
+                    }));
                   }}
                 />
               </label>

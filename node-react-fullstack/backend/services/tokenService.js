@@ -22,6 +22,24 @@ class TokenService {
   verifyAccessToken(token) {
     return jwt.verify(token, this.secret);
   }
+
+  verifyAccessTokenForStream(token, graceSeconds) {
+    const parsedGraceSeconds = Number(graceSeconds);
+    const effectiveGraceSeconds = Number.isFinite(parsedGraceSeconds) && parsedGraceSeconds >= 0 ? parsedGraceSeconds : 0;
+    const decoded = jwt.verify(token, this.secret, { ignoreExpiration: true });
+
+    if (!decoded || !decoded.exp) {
+      return decoded;
+    }
+
+    const nowInSeconds = Math.floor(Date.now() / 1000);
+
+    if (nowInSeconds > Number(decoded.exp) + effectiveGraceSeconds) {
+      throw new Error("Token is expired for stream playback.");
+    }
+
+    return decoded;
+  }
 }
 
 module.exports = {

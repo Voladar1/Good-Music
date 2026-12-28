@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { loginRequest, meRequest, registerRequest } from "../services/apiClient.js";
 import { clearAccessToken, getAccessToken, setAccessToken } from "../services/authStorage.js";
@@ -16,8 +16,6 @@ export function AuthPage({ initialSessionExpired }) {
     signupEmail: "",
     signupPassword: ""
   });
-
-  const helperText = useMemo(() => (mode === "login" ? "Тестовый вход: demo / demo123" : ""), [mode]);
 
   useEffect(() => {
     let active = true;
@@ -210,7 +208,6 @@ export function AuthPage({ initialSessionExpired }) {
         )}
 
         <div className={`status ${status.kind}`}>{status.message}</div>
-        {helperText && <p className="helper-text">{helperText}</p>}
       </div>
     </div>
   );

@@ -1,4 +1,8 @@
 class TrackRepository {
+  async getById(trackId) {
+    throw new Error("Not implemented: getById(trackId)");
+  }
+
   async getAllForUser(userId) {
     throw new Error("Not implemented: getAllForUser(userId)");
   }
@@ -13,6 +17,10 @@ class TrackRepository {
 
   async setLikedForUser(userId, trackId, liked) {
     throw new Error("Not implemented: setLikedForUser(userId, trackId, liked)");
+  }
+
+  async touchRecentForUser(userId, trackId) {
+    throw new Error("Not implemented: touchRecentForUser(userId, trackId)");
   }
 }
 

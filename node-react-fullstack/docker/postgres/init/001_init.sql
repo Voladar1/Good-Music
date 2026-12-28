@@ -65,10 +65,20 @@ CREATE INDEX IF NOT EXISTS idx_user_liked_tracks_track_id ON user_liked_tracks(t
 CREATE INDEX IF NOT EXISTS idx_user_recent_tracks_track_id ON user_recent_tracks(track_id);
 
 INSERT INTO users (email, password_hash, username, role)
-VALUES
-	('demo@goodmusic.local', 'demo123', 'demo', 1),
-  ('admin@goodmusic.local', 'admin123', 'admin', 0)
-ON CONFLICT DO NOTHING;
+VALUES ('demo@goodmusic.local', '$2b$12$CqGQUGPueA54Dq4km5j28OxMi4K/8AesJ1GVudHBbagOIB.BEy2Ma', 'demo', 1)
+ON CONFLICT (username) DO UPDATE
+SET
+	email = EXCLUDED.email,
+	password_hash = EXCLUDED.password_hash,
+	role = EXCLUDED.role;
+
+INSERT INTO users (email, password_hash, username, role)
+VALUES ('admin@goodmusic.local', '$2b$12$AxAULJhOcrmu6y8srDgOPOfj3Oc8YiCtg790D4HaUBWssWVrOL5PW', 'admin', 0)
+ON CONFLICT (username) DO UPDATE
+SET
+	email = EXCLUDED.email,
+	password_hash = EXCLUDED.password_hash,
+	role = EXCLUDED.role;
 
 UPDATE users SET role = 1 WHERE username = 'demo';
 UPDATE users SET role = 0 WHERE username = 'admin';
@@ -76,136 +86,152 @@ UPDATE users SET role = 0 WHERE username = 'admin';
 
 INSERT INTO tracks (title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url)
 SELECT
-	'Midnight Dreams',
-  1,
+	'All Star',
+	1,
+	'Smash Mouth',
+	NULL,
+	'Astro Lounge',
+	201,
+	'/app/storage/music/All Star - Smash Mouth.mp3',
+	'/app/storage/music/smash-mouth-all-star.jpeg'
+WHERE NOT EXISTS (
+	SELECT 1
+	FROM tracks
+	WHERE title = 'All Star' AND artist_id = 1
+);
+
+INSERT INTO tracks (title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url)
+SELECT
+	'Faded',
+	2,
+	'Alan Walker',
+	NULL,
+	'Different World',
+	212,
+	'/app/storage/music/Faded - Alan Walker.mp3',
+	'/app/storage/music/alan-walker-faded.jpeg'
+WHERE NOT EXISTS (
+	SELECT 1
+	FROM tracks
+	WHERE title = 'Faded' AND artist_id = 2
+);
+
+INSERT INTO tracks (title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url)
+SELECT
+	'GigaChad Theme (Phonk House Version)',
+	3,
+	'g3ox_em',
+	NULL,
+	'Single',
+	183,
+	'/app/storage/music/GigaChad Theme (Phonk House Version) - g3ox_em.mp3',
+	'/app/storage/music/g3ox-em-gigachad-theme-phonk-house-version.jpeg'
+WHERE NOT EXISTS (
+	SELECT 1
+	FROM tracks
+	WHERE title = 'GigaChad Theme (Phonk House Version)' AND artist_id = 3
+);
+
+INSERT INTO tracks (title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url)
+SELECT
+	'Sweden',
+	4,
+	'C418',
+	NULL,
+	'Minecraft - Volume Alpha',
+	215,
+	'/app/storage/music/Sweden - C418.mp3',
+	'/app/storage/music/c418-sweden.jpeg'
+WHERE NOT EXISTS (
+	SELECT 1
+	FROM tracks
+	WHERE title = 'Sweden' AND artist_id = 4
+);
+
+INSERT INTO tracks (title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url)
+SELECT
+	'Midnight Echo',
+	5,
 	'Neon Pulse',
-  1,
+	NULL,
 	'Night Pulse',
 	222,
-  '/app/storage/music/midnight-dreams.mp3',
-	'https://cdn.goodmusic.local/covers/midnight-dreams.jpg'
+	'/app/storage/music/midnight-echo.mp3',
+	'/app/storage/music/midnight-echo.jpg'
 WHERE NOT EXISTS (
-  SELECT 1
-  FROM tracks
-	WHERE title = 'Midnight Dreams' AND artist_id = 1
+	SELECT 1
+	FROM tracks
+	WHERE title = 'Midnight Echo' AND artist_id = 5
 );
 
 INSERT INTO tracks (title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url)
 SELECT
-  'Electric Soul',
-  2,
-  'Cyber Wave',
-  NULL,
-	'Electric Soul',
-  258,
-  '/app/storage/music/electric-soul.mp3',
-	NULL
+	'Nastelbom Royalty Free',
+	6,
+	'Nastelbom',
+	NULL,
+	'Royalty Free',
+	154,
+	'/app/storage/music/nastelbom-royalty-free.mp3',
+	'/app/storage/music/nastelbom-royalty-free.png'
 WHERE NOT EXISTS (
-  SELECT 1
-  FROM tracks
-  WHERE title = 'Electric Soul' AND artist_id = 2
-);
-
-INSERT INTO tracks (title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url)
-SELECT
-  'Purple Horizon',
-  3,
-  'Synth Masters',
-  NULL,
-	'Purple Horizon',
-  236,
-  '/app/storage/music/purple-horizon.mp3',
-	NULL
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM tracks
-  WHERE title = 'Purple Horizon' AND artist_id = 3
-);
-
-INSERT INTO tracks (title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url)
-SELECT
-  'Cosmic Journey',
-  4,
-  'Star Echo',
-  NULL,
-	'Cosmic Journey',
-  312,
-  '/app/storage/music/cosmic-journey.mp3',
-	NULL
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM tracks
-  WHERE title = 'Cosmic Journey' AND artist_id = 4
-);
-
-INSERT INTO tracks (title, artist_id, artist_name, album_id, album_name, duration, file_url, cover_url)
-SELECT
-  'Aurora Night',
-  5,
-  'Dreamline',
-  NULL,
-	'Aurora Night',
-  243,
-  '/app/storage/music/aurora-night.mp3',
-	NULL
-WHERE NOT EXISTS (
-  SELECT 1
-  FROM tracks
-  WHERE title = 'Aurora Night' AND artist_id = 5
+	SELECT 1
+	FROM tracks
+	WHERE title = 'Nastelbom Royalty Free' AND artist_id = 6
 );
 
 INSERT INTO user_liked_tracks (user_id, track_id)
 SELECT u.id, t.id
 FROM users u
-JOIN tracks t ON t.title = 'Midnight Dreams' AND t.artist_id = 1
+JOIN tracks t ON t.title = 'Midnight Echo' AND t.artist_id = 5
 WHERE u.username = 'demo'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO user_liked_tracks (user_id, track_id)
 SELECT u.id, t.id
 FROM users u
-JOIN tracks t ON t.title = 'Purple Horizon' AND t.artist_id = 3
+JOIN tracks t ON t.title = 'Sweden' AND t.artist_id = 4
 WHERE u.username = 'demo'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO user_liked_tracks (user_id, track_id)
 SELECT u.id, t.id
 FROM users u
-JOIN tracks t ON t.title = 'Aurora Night' AND t.artist_id = 5
+JOIN tracks t ON t.title = 'Faded' AND t.artist_id = 2
 WHERE u.username = 'demo'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO user_liked_tracks (user_id, track_id)
 SELECT u.id, t.id
 FROM users u
-JOIN tracks t ON t.title = 'Electric Soul' AND t.artist_id = 2
+JOIN tracks t ON t.title = 'All Star' AND t.artist_id = 1
 WHERE u.username = 'admin'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO user_recent_tracks (user_id, track_id)
 SELECT u.id, t.id
 FROM users u
-JOIN tracks t ON t.title = 'Midnight Dreams' AND t.artist_id = 1
+JOIN tracks t ON t.title = 'All Star' AND t.artist_id = 1
 WHERE u.username = 'demo'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO user_recent_tracks (user_id, track_id)
 SELECT u.id, t.id
 FROM users u
-JOIN tracks t ON t.title = 'Electric Soul' AND t.artist_id = 2
+JOIN tracks t ON t.title = 'Sweden' AND t.artist_id = 4
 WHERE u.username = 'demo'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO user_recent_tracks (user_id, track_id)
 SELECT u.id, t.id
 FROM users u
-JOIN tracks t ON t.title = 'Aurora Night' AND t.artist_id = 5
+JOIN tracks t ON t.title = 'Midnight Echo' AND t.artist_id = 5
 WHERE u.username = 'demo'
 ON CONFLICT DO NOTHING;
 
 INSERT INTO user_recent_tracks (user_id, track_id)
 SELECT u.id, t.id
 FROM users u
-JOIN tracks t ON t.title = 'Cosmic Journey' AND t.artist_id = 4
+JOIN tracks t ON t.title = 'GigaChad Theme (Phonk House Version)' AND t.artist_id = 3
 WHERE u.username = 'admin'
 ON CONFLICT DO NOTHING;

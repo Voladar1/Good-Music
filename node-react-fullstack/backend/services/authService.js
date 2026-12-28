@@ -1,3 +1,19 @@
+const bcrypt = require("bcryptjs");
+
+function parsePasswordHashRounds() {
+  const parsedValue = Number(process.env.PASSWORD_HASH_ROUNDS || 12);
+
+  if (!Number.isInteger(parsedValue) || parsedValue < 8 || parsedValue > 15) {
+    return 12;
+  }
+
+  return parsedValue;
+}
+
+function isBcryptHash(value) {
+  return typeof value === "string" && /^\$2[abxy]?\$\d{2}\$/.test(value);
+}
+
 class AuthService {
   constructor(userRepository) {
     this.userRepository = userRepository;
@@ -24,7 +40,26 @@ class AuthService {
 
     const user = await this.userRepository.findByLogin(normalizedLogin);
 
-    if (!user || user.passwordHash !== password) {
+    let isPasswordValid = false;
+
+    if (user && isBcryptHash(user.passwordHash)) {
+      isPasswordValid = await bcrypt.compare(password, user.passwordHash);
+    } else if (user && typeof user.passwordHash === "string") {
+      isPasswordValid = user.passwordHash === password;
+
+      if (isPasswordValid && typeof this.userRepository.updatePasswordHash === "function") {
+        const upgradedHash = await bcrypt.hash(password, parsePasswordHashRounds());
+        const updatedUser = await this.userRepository.updatePasswordHash(user.id, upgradedHash);
+
+        if (updatedUser) {
+          user.passwordHash = updatedUser.passwordHash;
+        } else {
+          user.passwordHash = upgradedHash;
+        }
+      }
+    }
+
+    if (!user || !isPasswordValid) {
       return {
         ok: false,
         status: 401,
@@ -99,10 +134,12 @@ class AuthService {
       };
     }
 
+    const passwordHash = await bcrypt.hash(password, parsePasswordHashRounds());
+
     const createdUser = await this.userRepository.create({
       email,
       username,
-      passwordHash: password,
+      passwordHash,
       role: 1
     });
 

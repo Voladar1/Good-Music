@@ -1,4 +1,18 @@
-﻿const API_BASE_URL = "http://localhost:5000";
+﻿const configuredApiBaseUrl = typeof import.meta !== "undefined" ? import.meta.env.VITE_API_BASE_URL : "";
+const runtimeHost = typeof window !== "undefined" && window.location.hostname ? window.location.hostname : "localhost";
+const runtimeProtocol = typeof window !== "undefined" && window.location.protocol === "https:" ? "https:" : "http:";
+const fallbackApiBaseUrl = `${runtimeProtocol}//${runtimeHost}:5000`;
+const API_BASE_URL = (configuredApiBaseUrl || fallbackApiBaseUrl).replace(/\/+$/, "");
+
+export function createTrackStreamUrl(trackId, token) {
+  const params = new URLSearchParams({ accessToken: token });
+  return `${API_BASE_URL}/api/tracks/${trackId}/stream?${params.toString()}`;
+}
+
+export function createTrackCoverUrl(trackId, token) {
+  const params = new URLSearchParams({ accessToken: token });
+  return `${API_BASE_URL}/api/tracks/${trackId}/cover?${params.toString()}`;
+}
 
 async function parseResponse(response) {
   const payload = await response.json();
@@ -20,6 +34,17 @@ export async function loginRequest(login, password) {
       "Content-Type": "application/json"
     },
     body: JSON.stringify({ login, password })
+  });
+
+  return parseResponse(response);
+}
+
+export async function touchTrackRecentRequest(token, trackId) {
+  const response = await fetch(`${API_BASE_URL}/api/tracks/${trackId}/recent`, {
+    method: "PUT",
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
   });
 
   return parseResponse(response);
@@ -71,15 +96,20 @@ export async function tracksRequest(token) {
 }
 
 export async function createAdminTrackRequest(token, payload) {
-  const response = await fetch(`${API_BASE_URL}/api/admin/tracks`, {
+  const requestOptions = {
     method: "POST",
     headers: {
-      "Content-Type": "application/json",
       Authorization: `Bearer ${token}`
     },
-    body: JSON.stringify(payload)
-  });
+    body: payload
+  };
 
+  if (!(payload instanceof FormData)) {
+    requestOptions.headers["Content-Type"] = "application/json";
+    requestOptions.body = JSON.stringify(payload);
+  }
+
+  const response = await fetch(`${API_BASE_URL}/api/admin/tracks`, requestOptions);
   return parseResponse(response);
 }
 
