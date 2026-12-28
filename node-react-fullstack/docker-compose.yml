@@ -32,8 +32,8 @@ services:
       MUSIC_STORAGE_PATH: /app/storage/music
       MUSIC_SEED_PATH: /app/seed/music
       JWT_SECRET: dev-jwt-test
-      JWT_EXPIRES_IN: 1h
-      RECENT_TRACK_TTL_MINUTES: 1
+      JWT_EXPIRES_IN: 2h
+      RECENT_TRACK_TTL_MINUTES: 5
     ports:
       - "5000:5000"
     volumes:
